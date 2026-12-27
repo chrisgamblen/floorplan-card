@@ -1,0 +1,35 @@
+type: custom:floorplan-card
+title: Ground floor
+plan: /local/floorplan/plan.json?v=1
+glow: 0.3
+rooms:
+  lounge:
+    name: Lounge
+    tap: light.lounge_lights
+    temperature: sensor.lounge_temperature
+    humidity: sensor.lounge_humidity
+    panel:
+      lights:
+        - {entity: light.lounge_ceiling, name: Ceiling}
+        - {entity: light.lounge_lamp, name: Lamp}
+      scenes:
+        - {name: Bright, entity: scene.lounge_bright}
+        - {name: Film, entity: scene.lounge_film}
+      media: {entity: media_player.lounge_speaker, name: Speaker}
+  kitchen:
+    name: Kitchen
+    tap: light.kitchen_lights
+    temperature: sensor.kitchen_temperature
+    panel:
+      lights:
+        - {entity: light.kitchen_spots, name: Spots, icon: spots}
+fixtures:
+  - {type: zone, room: lounge, entity: light.lounge_ceiling, at: [165, 150], radius: [90, 70]}
+  - {type: point, room: lounge, entity: light.lounge_lamp, at: [60, 60], glyph: lamp}
+  - {type: zone, room: kitchen, entity: light.kitchen_spots, at: [440, 200], radius: [100, 120]}
+  - {type: strip, room: kitchen, entity: light.kitchen_cupboard_strip, at: [330, 72], to: [550, 72], normal: [0, 1]}
+sensors:
+  - {entity: binary_sensor.lounge_window, kind: window, seg: [[100, 20], [220, 20]]}
+  - {entity: binary_sensor.back_door, kind: door, seg: [[580, 250], [580, 330]], hinge: start, swing: [-1, 0]}
+  - {entity: binary_sensor.lounge_motion, kind: motion, at: [165, 260]}
+  - {entity: binary_sensor.kitchen_door, kind: door, seg: [[305, 170], [305, 230]], count: false}

@@ -1,0 +1,150 @@
+# Sleep timers for media rows in floorplan-card room panels (media: sleep_timer)
+#
+# The panel's Timer button starts timer.bedroom_speaker_sleep for 10, 20 or 30 minutes
+# (tap again to step up, once more to cancel). The timer lives in Home Assistant, so it
+# keeps counting with every dashboard closed. When it finishes, the volume fades out over
+# a minute, playback stops, and the volume is put back for next time.
+#
+# Install: put this file in your packages folder, e.g. /config/packages/media_sleep_timer.yaml
+# (configuration.yaml: homeassistant: packages: !include_dir_named packages),
+# or copy each block into the matching section of your own files. Then restart HA,
+# or reload Timers, Scripts and Automations.
+#
+# For another room: add a timer under `timer:` and copy the two automations with its
+# timer and player swapped in. The script is shared.
+
+timer:
+  bedroom_speaker_sleep:
+    name: Bedroom speaker sleep timer
+    icon: mdi:timer-outline
+    restore: true
+  kitchen_speaker_sleep:
+    name: Kitchen speaker sleep timer
+    icon: mdi:timer-outline
+    restore: true
+
+script:
+  media_fade_stop:
+    alias: Fade out and stop media
+    mode: parallel
+    fields:
+      player:
+        description: Media player to fade out and stop
+        example: media_player.bedroom_speaker
+        selector:
+          entity:
+            domain: media_player
+      seconds:
+        description: How long the fade takes
+        default: 60
+        selector:
+          number:
+            min: 5
+            max: 300
+            unit_of_measurement: s
+    sequence:
+      - variables:
+          start: "{{ state_attr(player, 'volume_level') | float(0.2) }}"
+          steps: 12
+          pause: "{{ ((seconds | default(60) | int) / 12) | round(1) }}"
+      - repeat:
+          count: "{{ steps }}"
+          sequence:
+            - condition: template
+              value_template: "{{ is_state(player, 'playing') }}"
+            - action: media_player.volume_set
+              target:
+                entity_id: "{{ player }}"
+              data:
+                volume_level: "{{ (start * (1 - repeat.index / steps)) | round(3) }}"
+            - delay:
+                seconds: "{{ pause }}"
+      - action: media_player.media_stop
+        target:
+          entity_id: "{{ player }}"
+        continue_on_error: true
+      - delay:
+          seconds: 2
+      - action: media_player.volume_set
+        target:
+          entity_id: "{{ player }}"
+        data:
+          volume_level: "{{ start }}"
+        continue_on_error: true
+
+automation:
+  - alias: Bedroom speaker sleep timer finished
+    id: floorplan_bedroom_speaker_sleep_finished
+    mode: single
+    triggers:
+      - trigger: event
+        event_type: timer.finished
+        event_data:
+          entity_id: timer.bedroom_speaker_sleep
+    conditions:
+      - condition: state
+        entity_id: media_player.bedroom_speaker
+        state: playing
+    actions:
+      - action: script.media_fade_stop
+        data:
+          player: media_player.bedroom_speaker
+          seconds: 60
+
+  # if the player is stopped (not just paused) by hand, or its queue runs out, drop the timer so the panel doesn't show a stale countdown
+  - alias: Bedroom speaker sleep timer cancel when stopped
+    id: floorplan_bedroom_speaker_sleep_cancel
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: media_player.bedroom_speaker
+        from: playing
+        to: [idle, "off", standby]
+        for:
+          seconds: 30
+    conditions:
+      - condition: state
+        entity_id: timer.bedroom_speaker_sleep
+        state: active
+    actions:
+      - action: timer.cancel
+        target:
+          entity_id: timer.bedroom_speaker_sleep
+
+  - alias: Kitchen speaker sleep timer finished
+    id: floorplan_kitchen_speaker_sleep_finished
+    mode: single
+    triggers:
+      - trigger: event
+        event_type: timer.finished
+        event_data:
+          entity_id: timer.kitchen_speaker_sleep
+    conditions:
+      - condition: state
+        entity_id: media_player.kitchen_speaker
+        state: playing
+    actions:
+      - action: script.media_fade_stop
+        data:
+          player: media_player.kitchen_speaker
+          seconds: 60
+
+  # if the player is stopped (not just paused) by hand, or its queue runs out, drop the timer so the panel doesn't show a stale countdown
+  - alias: Kitchen speaker sleep timer cancel when stopped
+    id: floorplan_kitchen_speaker_sleep_cancel
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: media_player.kitchen_speaker
+        from: playing
+        to: [idle, "off", standby]
+        for:
+          seconds: 30
+    conditions:
+      - condition: state
+        entity_id: timer.kitchen_speaker_sleep
+        state: active
+    actions:
+      - action: timer.cancel
+        target:
+          entity_id: timer.kitchen_speaker_sleep
