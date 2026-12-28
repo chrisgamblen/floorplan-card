@@ -2,7 +2,7 @@
  * Vector walls, per-room masked lighting (light never leaks through walls), openings that change colour when open,
  * motion pulses, and a room popup per room (custom:floorplan-room-card). The version is FP_VERSION below.
  */
-const FP_VERSION = "1.6.2";
+const FP_VERSION = "1.6.3";
 const FP_RM = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
 const FP_GLIDE = { duration: 200, easing: "cubic-bezier(.2,.7,.3,1)" }; // the standard glide for size changes
 const FP_PLANS = new Map(); // plan URL -> JSON text, checked with the server once per app session
@@ -252,7 +252,7 @@ class FloorplanCard extends HTMLElement {
           </svg></div>
           <svg class="overlay tvl" id="tvl"></svg>
           <svg class="overlay lp" id="ovl"></svg>
-          <div class="overlay mot" id="mot"></div>
+          <div class="overlay fpmot" id="mot"></div>
           <svg class="overlay" id="ov"></svg>
         </div>
         <div class="pnl" id="pnl" hidden></div>
@@ -922,13 +922,13 @@ class FloorplanCard extends HTMLElement {
       .motion{fill:none;stroke:var(--fp-motion);stroke-width:2.2} .motion-dot{fill:var(--fp-motion);filter:drop-shadow(0 0 3px var(--fp-motion))}
       .pulse{animation:fp-pulse 2s ease-out infinite;transform-box:fill-box;transform-origin:center}
       .pulse.p2{animation-delay:-1s}
-      .lp{will-change:transform}.mot{pointer-events:none}
-      .mot svg{position:absolute;left:0;top:0;overflow:visible}.mot svg *{animation:none!important}.mot .pp.br{will-change:opacity;animation:fp-pres 3.2s ease-in-out infinite}
-      .mot .xf{will-change:transform;animation:fp-xspin 1.1s linear infinite}
-      @media (prefers-reduced-motion:reduce){.mot .pp.br,.mot .xf{animation:none}}.mot .mc{position:absolute;inset:0}.mot i{position:absolute;border-radius:50%;pointer-events:none}
-      .mot .mg{background:radial-gradient(closest-side,color-mix(in srgb,var(--fp-motion) 45%,transparent),color-mix(in srgb,var(--fp-motion) 16%,transparent) 50%,transparent)}
-      .mot .mr{box-sizing:border-box;border:2.2px solid var(--fp-motion);will-change:transform,opacity;animation:fp-pulse 2s ease-out infinite}.mot .mr.p2{animation-delay:-1s}
-      @media (prefers-reduced-motion:reduce){.mot .mr{animation:none;opacity:.5}.mot .mr.p2{display:none}}
+      .lp{will-change:transform}.fpmot{pointer-events:none}
+      .fpmot svg{position:absolute;left:0;top:0;overflow:visible}.fpmot svg *{animation:none!important}.fpmot .pp.br{will-change:opacity;animation:fp-pres 3.2s ease-in-out infinite}
+      .fpmot .xf{will-change:transform;animation:fp-xspin 1.1s linear infinite}
+      @media (prefers-reduced-motion:reduce){.fpmot .pp.br,.fpmot .xf{animation:none}}.fpmot .mc{position:absolute;inset:0}.fpmot i{position:absolute;border-radius:50%;pointer-events:none}
+      .fpmot .mg{background:radial-gradient(closest-side,color-mix(in srgb,var(--fp-motion) 45%,transparent),color-mix(in srgb,var(--fp-motion) 16%,transparent) 50%,transparent)}
+      .fpmot .mr{box-sizing:border-box;border:2.2px solid var(--fp-motion);will-change:transform,opacity;animation:fp-pulse 2s ease-out infinite}.fpmot .mr.p2{animation-delay:-1s}
+      @media (prefers-reduced-motion:reduce){.fpmot .mr{animation:none;opacity:.5}.fpmot .mr.p2{display:none}}
       @keyframes fp-pulse{0%{transform:scale(.3);opacity:1}100%{transform:scale(2.4);opacity:0}}
       .cam rect,.cam path{fill:none;stroke:var(--fp-muted);stroke-width:1.2} .cam line{stroke:var(--fp-muted);stroke-width:1.2}
       .cam{opacity:.6} .cam.na{opacity:.25}
