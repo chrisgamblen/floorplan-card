@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.6.5
+
+- A media player that is unavailable shows no play or stop buttons, since they can't do anything.
+- Plex clients (`media_player.plex_*`) say "Off" while unavailable, because they only exist while the Plex app is open.
+
 ## v1.6.4
 
 - Room names, readings and plan icons are one fixed size, so every card on every dashboard matches. They used to grow with the card's width.

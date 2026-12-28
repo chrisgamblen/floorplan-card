@@ -2,7 +2,7 @@
  * Vector walls, per-room masked lighting (light never leaks through walls), openings that change colour when open,
  * motion pulses, and a room popup per room (custom:floorplan-room-card). The version is FP_VERSION below.
  */
-const FP_VERSION = "1.6.4";
+const FP_VERSION = "1.6.5";
 const FP_RM = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
 const FP_GLIDE = { duration: 200, easing: "cubic-bezier(.2,.7,.3,1)" }; // the standard glide for size changes
 const FP_PLANS = new Map(); // plan URL -> JSON text, checked with the server once per app session
@@ -1807,7 +1807,9 @@ Object.assign(FloorplanCard.prototype, {
     // Yotos default to the album (the card's name; their artist is the author), anything else to the artist
     const by = (m.show || (/yoto/i.test(m.entity) ? "album" : "artist")) === "album" ? a.media_album_name || a.media_artist : a.media_artist;
     const ttl = a.media_series_title ? [a.media_series_title, ep, a.media_title].filter(Boolean).join(" · ") : by && a.media_title ? `${by} – ${a.media_title}` : a.media_title;
-    const what = ttl && live ? fpEsc(ttl) : st ? fpEsc(st.state[0].toUpperCase() + st.state.slice(1)) : "Unavailable";
+    // a player that's gone (v1.6.5): no play or stop to press. Plex clients only exist while the Plex app is open, so "Off"
+    const gone = !st || /^(unavailable|unknown)$/.test(st.state), plexOff = gone && /^media_player\.plex_/.test(m.entity);
+    const what = ttl && live ? fpEsc(ttl) : plexOff ? "Off" : st ? fpEsc(st.state[0].toUpperCase() + st.state.slice(1)) : "Unavailable";
     const sub = what;
     const pic = m.artwork !== false && a.entity_picture && live ? a.entity_picture : null;
     const dur = +a.media_duration, pos = +a.media_position, upd = a.media_position_updated_at;
@@ -1816,7 +1818,7 @@ Object.assign(FloorplanCard.prototype, {
     const sc = (m.shortcuts || []).length ? `<div class="msc">${m.shortcuts.map((s, k) => `<button class="mscb" data-a="mplay" data-i="${i}" data-k="${k}" aria-label="${fpEsc(s.name || "Play")}">${s.image ? `<img src="${fpEsc(s.image)}" alt="">` : fpEsc(s.name || "▶")}</button>`).join("")}</div>` : "";
     const vol = a.volume_level != null && m.volume !== false ? Math.round(a.volume_level * 100) : null;
     const vs = vol != null ? `<div class="mvol"><button class="mvi${a.is_volume_muted ? " muted" : ""}" data-a="mute" data-i="${i}" aria-label="Mute">${a.is_volume_muted ? FP_IC.volx : FP_IC.vol}</button><input type="range" min="0" max="100" step="1" value="${vol}" data-mv="${i}" aria-label="Volume" style="--v:${vol}%"><span class="mvn">${vol}</span></div>` : "";
-    return `<div class="row media">${pic ? `<img class="mart" src="${fpEsc(pic)}" alt="">` : ""}<div class="n"><b>${fpEsc(m.name || this._pName(m.entity))}</b><small class="mqw"><span class="mq">${sub}</span></small>${bar}</div>${m.history !== false ? `<button class="ib mh" data-a="sheet" data-k="media" data-i="${i}" aria-label="Today">${FP_IC.hist}</button>` : ""}${ctl}${vs}${sc}</div>`;
+    return `<div class="row media">${pic ? `<img class="mart" src="${fpEsc(pic)}" alt="">` : ""}<div class="n"><b>${fpEsc(m.name || this._pName(m.entity))}</b><small class="mqw"><span class="mq">${sub}</span></small>${bar}</div>${m.history !== false ? `<button class="ib mh" data-a="sheet" data-k="media" data-i="${i}" aria-label="Today">${FP_IC.hist}</button>` : ""}${gone ? "" : ctl}${vs}${sc}</div>`;
   },
 
   async _pCamera(room) {
