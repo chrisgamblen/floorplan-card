@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.6.1
+
+- Air conditioners get their own popup controls: mode, fan speed, airflow and presets, from the lists the unit reports. Off shows a power button; on, the target buttons.
+- `climate.energy`: an energy sensor shown in the climate row and sheet.
+- `air:` readings can be lists, to show two places (such as garden and shed) side by side.
+- Groups of more than 5 light tiles fill even rows (6 = 3 + 3) instead of leaving one tile on its own.
+
 ## v1.6.0
 
 First public release.

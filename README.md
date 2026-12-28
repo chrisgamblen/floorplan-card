@@ -155,9 +155,16 @@ panel:
     - {name: Wake, action: select.select_option, target: select.lounge_strip_preset, data: {option: wakeup}, confirm: true}
   scenes_first: true              # put scenes inside the Lights section
   air: {hours: 6}                 # graphs from the room's temperature, humidity and CO₂; false hides them
+  # air can also show two places side by side, each tile named:
+  # air:
+  #   temperature: [{entity: sensor.garden_temperature, name: Garden}, {entity: sensor.shed_temperature, name: Shed}]
+  #   humidity: [{entity: sensor.garden_humidity, name: Garden}, {entity: sensor.shed_humidity, name: Shed}]
   climate:
     entity: climate.lounge
     step: 0.5
+    energy: sensor.lounge_heater_energy_today   # optional: shown as "1.4 kWh today"
+    # an air conditioner (a climate entity with cool, dry or fan modes) gets its own controls by itself:
+    # mode, fan speed, airflow and presets, from the lists the unit reports
     boost:
       - {name: Boost 30 min, script: script.lounge_boost_30, timer: timer.lounge_boost, cancel: script.lounge_boost_cancel}
   fan:

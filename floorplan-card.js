@@ -2,7 +2,7 @@
  * Vector walls, per-room masked lighting (light never leaks through walls), openings that change colour when open,
  * motion pulses, and a room popup per room (custom:floorplan-room-card). The version is FP_VERSION below.
  */
-const FP_VERSION = "1.6.0";
+const FP_VERSION = "1.6.1";
 const FP_RM = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
 const FP_GLIDE = { duration: 200, easing: "cubic-bezier(.2,.7,.3,1)" }; // the standard glide for size changes
 const FP_PLANS = new Map(); // plan URL -> JSON text, checked with the server once per app session
@@ -1027,7 +1027,7 @@ class FloorplanCard extends HTMLElement {
       .ib.big{width:52px;height:52px;border-radius:50%;font-size:22px!important}
       .cv{width:26px;height:34px;border:0;background:none;color:var(--fp-muted);cursor:pointer;padding:8px 4px;flex:none}
       .fi{width:34px;height:34px;flex:none;border-radius:10px;display:grid;place-items:center;color:var(--fp-muted);background:color-mix(in srgb,var(--fp-text) 5%,transparent)}
-      .fi svg{width:20px;height:20px}.fi.heat{color:var(--fp-hot)}
+      .fi svg{width:20px;height:20px}.fi.heat{color:var(--fp-hot)}.fi.cool{color:var(--fp-cold)}.fi.fano{color:var(--fp-fan)}
       .fan{flex-wrap:wrap}.fan.on .fi{color:var(--fp-fan)}
       .fan.on .spin svg{animation:fp-spin var(--spin,1s) linear infinite}
       @keyframes fp-spin{to{transform:rotate(360deg)}}
@@ -1069,7 +1069,7 @@ class FloorplanCard extends HTMLElement {
       .tgt{display:flex;align-items:center;justify-content:center;gap:22px;margin:38px 0 4px}.tgt b{font-size:46px;font-weight:600;line-height:1;display:block}.tgt small{display:block;text-align:center;color:var(--fp-muted);font-size:var(--card-secondary-font-size,12px)}
       .dialw{display:flex;align-items:center;justify-content:center;gap:4px;margin:2px 0 0}.dial{width:210px;max-width:60%}.dial .dt{font-size:34px;font-weight:600;fill:var(--fp-text)}.dial .ds{font-size:10.5px;fill:var(--fp-muted)}
       .chips2.cc{justify-content:center;margin:2px 0 14px}.cic{display:inline-grid;width:16px;height:16px}.cic svg{width:16px;height:16px}
-      .hst{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px;margin:4px 0 12px}.hst div{display:flex;align-items:center;gap:8px;border:1px solid var(--divider-color,#ffffff1f);border-radius:12px;padding:8px}.hst i{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;color:var(--fp-muted);flex:none}.hst i svg{width:20px;height:20px}.hst small{display:block;font-size:10.5px;color:var(--fp-muted)}.hst b{font-size:15px;font-weight:600}
+      .hst{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px;margin:4px 0 12px}.hst div{display:flex;align-items:center;gap:8px;border:1px solid var(--divider-color,#ffffff1f);border-radius:12px;padding:8px}.hst i{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;color:var(--fp-muted);flex:none}.hst i svg{width:20px;height:20px}.hst small{display:block;font-size:10.5px;color:var(--fp-muted)}.hst b{font-size:15px;font-weight:600}.hst.n4{gap:6px}.hst.n4 div{gap:6px;padding:8px 6px}.hst.n4 i{width:26px;height:26px;border-radius:8px}.hst.n4 i svg{width:17px;height:17px}.hst.n4 b{font-size:14px;white-space:nowrap}.hst em{font-style:normal;font-size:11px;font-weight:400;margin-left:2px;color:var(--fp-muted)}
       .hg2{width:100%;height:auto;display:block;font-size:8.5px;fill:var(--fp-muted)}.hg2 .gl{stroke:var(--fp-text);stroke-opacity:.06}
       .hlg{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--fp-muted);margin:6px 0 4px}.hlg span{display:flex;align-items:center;gap:6px}.hlg i{width:12px;height:3px;border-radius:2px;display:inline-block}.hlg i.dash{border-top:1.5px dashed var(--fp-muted);height:0}
       .ctr{text-align:center}.hg{width:100%;height:70px;display:block}.note{font-size:11px!important;margin-top:4px!important}
@@ -1124,7 +1124,7 @@ function fpShutter(pos) {
 function fpAirIds(room) {
   if (!room.panel || room.panel.air === false) return [];
   const a = { temperature: room.temperature, humidity: room.humidity, co2: room.co2, ...(typeof room.panel.air === "object" ? room.panel.air : {}) };
-  return [a.temperature, a.humidity, a.co2].filter(Boolean);
+  return [a.temperature, a.humidity, a.co2].flat().map((x) => typeof x === "string" ? x : x && x.entity).filter(Boolean);
 }
 async function fpPrefetchHist(hass, rooms) {
   const by = {};
@@ -1174,6 +1174,8 @@ const FP_IC = {
   alarm: '<svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 8v5M12 16v.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
   fan: '<svg viewBox="0 0 24 24"><g fill="currentColor"><circle cx="12" cy="12" r="2"/><path d="M12 10c-1-4 0-7 3-7s3 4-1 7z"/><path d="M12 10c-1-4 0-7 3-7s3 4-1 7z" transform="rotate(120 12 12)"/><path d="M12 10c-1-4 0-7 3-7s3 4-1 7z" transform="rotate(240 12 12)"/></g></svg>',
   therm: '<svg viewBox="0 0 24 24"><path d="M10 4a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0z" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="17" r="1.8" fill="var(--fp-hot)"/></svg>',
+  snow: '<svg viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5M4.6 10.6l3.4-.9-.9-3.4M19.4 13.4l-3.4.9.9 3.4M4.6 13.4l3.4.9-.9 3.4M19.4 10.6l-3.4-.9.9-3.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  bolt: '<svg viewBox="0 0 24 24"><path d="M13 3 5.5 13.5H11L10 21l7.5-10.5H12z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
   chev: '<svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
 
@@ -1283,7 +1285,7 @@ Object.assign(FloorplanCard.prototype, {
     const p = room.panel, s = new Set(), add = (e) => e && s.add(e);
     (p.lights || []).forEach((l) => { add(l.entity); add(l.warning); add(l.presets); add(l.speed); });
     (p.scenes || []).forEach((x) => add(x.entity));
-    const a = this._pAir(room); add(a.temperature); add(a.humidity); add(a.co2);
+    const a = this._pAir(room); Object.values(a._l).flat().forEach((x) => add(x.entity));
     const c = this._pObj(p.climate); add(c.entity);
     const f = this._pObj(p.fan); ["entity", "speed", "mode", "night", "swing_h", "swing_v", "timer"].forEach((k) => add(f[k]));
     this._pBlinds(p).forEach((b) => add(b.entity));
@@ -1317,6 +1319,13 @@ Object.assign(FloorplanCard.prototype, {
   _pObj(v) { return v == null ? {} : typeof v === "string" ? { entity: v } : v; },
   _pAir(room) {
     const a = room.panel.air === false ? {} : { temperature: room.temperature, humidity: room.humidity, co2: room.co2, ...(typeof room.panel.air === "object" ? room.panel.air : {}) };
+    // a reading can be a list (two places on one panel, v1.6.1): a[k] stays the first entity, a._l[k] holds them all with names
+    a._l = {};
+    for (const k of ["temperature", "humidity", "co2"]) {
+      const v = a[k]; if (!v) continue;
+      const l = (Array.isArray(v) ? v : [v]).map((x) => typeof x === "string" ? { entity: x } : x).filter((x) => x && x.entity);
+      a._l[k] = l; a[k] = l[0]?.entity;
+    }
     return a;
   },
   _pName(id, fallback) { const s = this._st(id); return fallback || (s && s.attributes.friendly_name) || id; },
@@ -1414,7 +1423,7 @@ Object.assign(FloorplanCard.prototype, {
     const rid = this._pRoom;
     this._pHistAt = Date.now();
     const a = this._pAir(room), hrs = room.panel.air?.hours ?? 6;
-    const ids = [a.temperature, a.humidity, a.co2].filter(Boolean);
+    const ids = Object.values(a._l).flat().map((x) => x.entity);
     const out = { ...(this._pHist || {}) };
     try {
       if (ids.length) {
@@ -1426,7 +1435,7 @@ Object.assign(FloorplanCard.prototype, {
       const c = this._pObj(room.panel.climate).entity;
       if (c && withClimate) {
         const r = await this._hass.callWS({ type: "history/history_during_period", start_time: new Date(Date.now() - 24 * 3600e3).toISOString(), entity_ids: [c], minimal_response: false, no_attributes: false, significant_changes_only: false });
-        out[c] = (r[c] || []).map((p) => ({ t: (p.lu || p.lc) * 1000, cur: parseFloat(p.a?.current_temperature), tgt: parseFloat(p.a?.temperature), heat: p.a?.hvac_action === "heating" }));
+        out[c] = (r[c] || []).map((p) => ({ t: (p.lu || p.lc) * 1000, cur: parseFloat(p.a?.current_temperature), tgt: parseFloat(p.a?.temperature), heat: p.a?.hvac_action ? p.a.hvac_action === "heating" : null, mode: p.s }));
       }
     } catch (e) { console.warn("floorplan-card: history unavailable", e); }
     if (this._pRoom !== rid) return;
@@ -1484,27 +1493,31 @@ Object.assign(FloorplanCard.prototype, {
     }
     // lights
     if ((p.lights || []).length) {
-      h += `<section><div class="sh"><span>${fpEsc(p.lights_title || "Lights")}</span>${p.all_off === false ? "" : `<button class="alloff" data-a="alloff">All off</button>`}</div>${inl}<div class="lt">`;
+      // more than 5 tiles in a group: even rows (6 = 3+3, 7 = 4+3) in the same number of rows as 5 across, never a lone tile (v1.6.1)
+      const grp = [[]]; p.lights.forEach((l) => l.heading ? grp.push([]) : grp[grp.length - 1].push(l));
+      let gi = 0; const lt = () => { const n = grp[gi++].length; return n > 5 ? `<div class="lt" style="grid-template-columns:repeat(${Math.ceil(n / Math.ceil(n / 5))},minmax(0,1fr))">` : `<div class="lt">`; };
+      h += `<section><div class="sh"><span>${fpEsc(p.lights_title || "Lights")}</span>${p.all_off === false ? "" : `<button class="alloff" data-a="alloff">All off</button>`}</div>${inl}${lt()}`;
       // each `heading:` closes the grid and opens a new one, so a short group (4 plugs) spans the width like the others (v1.2.6)
-      p.lights.forEach((l, i) => { h += l.heading ? `</div><div class="lsh">${fpEsc(l.heading)}</div><div class="lt">` : this._pTile(l, i); });
+      p.lights.forEach((l, i) => { h += l.heading ? `</div><div class="lsh">${fpEsc(l.heading)}</div>${lt()}` : this._pTile(l, i); });
       h += `</div></section>`;
     }
     h += sh;
     // air + climate + fan
     const a = this._pAir(room), c = this._pObj(p.climate), f = this._pObj(p.fan);
-    const tiles = [["temperature", "Temperature", "var(--fp-hot)"], ["humidity", "Humidity", "var(--fp-cold)"], ["co2", "CO₂", null]].filter(([k]) => a[k]);
+    const tiles = [["temperature", "Temperature", "var(--fp-hot)"], ["humidity", "Humidity", "var(--fp-cold)"], ["co2", "CO₂", null]].flatMap(([k, label, col]) => (a._l[k] || []).map((x) => [k, x.name ? `${label} · ${x.name}` : label, col, x.entity, x.name]));
     if (tiles.length || c.entity || f.entity) {
       h += `<section><div class="sh"><span>${tiles.length ? `Air · last ${p.air?.hours ?? 6} hours` : "Climate"}</span></div>`;
       if (tiles.length) {
-        h += `<div class="air${tiles.length > 2 ? " n3" : ""}" style="grid-template-columns:repeat(${tiles.length},minmax(0,1fr))">`;
-        for (const [k, label, col] of tiles) {
-          const v = this._num(a[k]), u = this._st(a[k])?.attributes?.unit_of_measurement || "";
+        const cols = tiles.length;
+        h += `<div class="air${cols > 2 ? " n3" : ""}" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">`;
+        for (const [k, label, col, id, nm] of tiles) {
+          const v = this._num(id), u = this._st(id)?.attributes?.unit_of_measurement || "";
           const band = k === "co2" && v != null ? this._co2Band(v) : null, c2 = band ? `var(--fp-co2-${band})` : col;
           const txt = v == null ? "–" : k === "temperature" ? `${v.toFixed(1)} ${u || "°C"}` : k === "humidity" ? `${Math.round(v)}%` : `${Math.round(v)}`;
           // styled after mini-graph-card (v1.1.7): big light value + small unit, icon top right, filled graph edge to edge
           const num = v == null ? "–" : k === "temperature" ? v.toFixed(1) : Math.round(v).toLocaleString(), unit = v == null ? "" : k === "temperature" ? (u || "°C") : k === "humidity" ? "%" : "ppm";
           const ic = { temperature: "therm2", humidity: "drop", co2: "air" }[k];
-          h += `<div class="stat mg" data-a="more" data-e="${fpEsc(a[k])}" aria-label="${label}"><div class="mgt"><span class="mgv">${num}<small>${unit}</small></span><i style="color:${c2}">${FP_IC[ic]}</i></div>${k === "co2" && band && band !== "good" ? `<small class="mgs" style="color:${c2}">${band === "poor" ? "Very stuffy" : "Stuffy"}</small>` : ""}${this._pSpark(a[k], c2, true, k === "co2")}</div>`;
+          h += `<div class="stat mg" data-a="more" data-e="${fpEsc(id)}" aria-label="${fpEsc(label)}"><div class="mgt"><span class="mgv">${num}<small>${unit}</small></span><i style="color:${c2}">${FP_IC[ic]}</i></div>${nm ? `<small class="mgs">${fpEsc(nm)}</small>` : ""}${k === "co2" && band && band !== "good" ? `<small class="mgs" style="color:${c2}">${band === "poor" ? "Very stuffy" : "Stuffy"}</small>` : ""}${this._pSpark(id, c2, true, k === "co2")}</div>`;
         }
         h += `</div>`;
       }
@@ -1661,8 +1674,25 @@ Object.assign(FloorplanCard.prototype, {
     const style = `--tc:${col};` + (on ? `background:color-mix(in srgb,${col} ${Math.round(8 + 16 * b)}%,transparent);border-color:color-mix(in srgb,${col} ${Math.round(30 + 30 * b)}%,transparent);` : "");
     return `<div class="tl${na ? " na" : ""}" role="button" tabindex="0" data-a="light" data-i="${i}" style="${style}">${pimg && this._pGlyphKind(l) === "strip" ? `<span class="tpi" data-bg="${this._pPresetGrad(pcur, l)}"><img src="${fpEsc(pimg)}" alt=""></span>` : this._pGlyph(this._pGlyphKind(l), col, b, on, on && (pc || fpEffect(a.effect)) ? `${this._uid}-trb${i}` : null, pc)}<b>${fpEsc(l.name || this._pName(l.entity))}</b><small>${txt}</small>${more ? `<button class="cvt${warn ? " wn" : ""}" data-a="sheet" data-k="light" data-i="${i}" aria-label="More controls">${FP_IC.chev}</button>` : ""}<span class="df"></span></div>`;
   },
+  // air conditioner (v1.6.1): a climate entity that can cool, dry or just blow gets its own row and sheet. Told apart by
+  // its hvac_modes, so no option is needed. Labels for HA's mode names, and for the fan and swing names some units use.
+  _pAC(st) { return (st?.attributes?.hvac_modes || []).some((m) => /^(cool|dry|fan_only)$/.test(m)); },
+  _pACMode(m) { return { heat_cool: "Auto", auto: "Auto", cool: "Cool", heat: "Heat", dry: "Dry", fan_only: "Fan", off: "Off" }[m] || (m ? m[0].toUpperCase() + m.slice(1) : ""); },
+  _pACFan(m, all) {
+    const lad = ["low", "lowMedium", "medium", "mediumHigh", "high"].filter((x) => all.includes(x));
+    if (lad.length > 3 && lad.includes(m)) return String(lad.indexOf(m) + 1);
+    return { auto: "Auto", night: "Quiet", quiet: "Quiet", silence: "Quiet" }[m] || m.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (x) => x.toUpperCase());
+  },
+  _pACSwing(m) { return { off: "Off", H: "Side to side", V: "Up and down", "H+V": "Both", C: "Comfort", "H+C": "Comfort + side", "V+C": "Comfort + up and down", both: "Both", vertical: "Up and down", horizontal: "Side to side", on: "On" }[m] || m; },
+  _pACIcon(mode) { return mode === "cool" ? ["snow", " cool"] : mode === "fan_only" ? ["fan", " fano"] : mode === "dry" ? ["drop", " cool"] : mode === "off" || !mode ? ["therm", ""] : ["therm", " heat"]; },
+  _pEnergy(c) { const e = c.energy && this._st(c.energy); if (!e || !isFinite(parseFloat(e.state))) return null; const v = parseFloat(e.state); return `${v < 10 ? v.toFixed(1) : Math.round(v)} ${e.attributes.unit_of_measurement || "kWh"}`; },
   _pClimateRow(c) {
     const st = this._st(c.entity), a = st?.attributes || {}, act = a.hvac_action || st?.state;
+    if (this._pAC(st)) {
+      const off = st.state === "off", [ic, cl] = this._pACIcon(st.state), en = this._pEnergy(c);
+      const sub = [off ? "Off" : `${this._pACMode(st.state)} ${a.temperature != null ? Number(a.temperature).toFixed(1) + "°" : ""}`.trim(), a.current_temperature != null ? `reads ${Number(a.current_temperature).toFixed(1)}°` : null, en ? `${en} today` : null].filter(Boolean).join(" · ");
+      return `<div class="row tap" data-a="sheet" data-k="climate"><span class="fi${cl}">${FP_IC[ic]}</span><div class="n"><b>${fpEsc(c.name || "Air conditioning")}</b><small>${sub}</small></div>${off ? `<button class="ib" data-a="hvac" aria-label="Turn on">${FP_IC.power}</button>` : `<button class="ib" data-a="tgt" data-d="-1" aria-label="Lower">−</button><button class="ib" data-a="tgt" data-d="1" aria-label="Raise">+</button>`}</div>`;
+    }
     const sub = st ? `${st.state === "off" ? "Off" : `Target ${a.temperature != null ? Number(a.temperature).toFixed(1) + "°" : "–"}`} · ${fpEsc(act)}${a.current_temperature != null ? ` · reads ${Number(a.current_temperature).toFixed(1)}°` : ""}` : "Unavailable";
     return `<div class="row tap" data-a="sheet" data-k="climate"><span class="fi${act === "heating" ? " heat" : ""}">${FP_IC.therm}</span><div class="n"><b>${fpEsc(c.name || "Heating")}</b><small>${sub}</small></div><button class="ib" data-a="tgt" data-d="-1" aria-label="Lower">−</button><button class="ib" data-a="tgt" data-d="1" aria-label="Raise">+</button></div>`;
   },
@@ -1829,7 +1859,15 @@ Object.assign(FloorplanCard.prototype, {
         this._pTgtT = setTimeout(() => { this._pCall("climate", "set_temperature", { entity_id: c.entity, temperature: this._pTgt }); this._pTgt = null; }, 900);
         return;
       }
-      case "hvac": { const st = this._st(c.entity); return this._pCall("climate", "set_hvac_mode", { entity_id: c.entity, hvac_mode: st?.state === "off" ? (c.on_mode || "heat") : "off" }); }
+      case "hvac": { const st = this._st(c.entity);
+        // an aircon goes back to the mode it was last in, where it can (turn_on, feature 256)
+        if (this._pAC(st) && !c.on_mode && (st.attributes.supported_features & 384) === 384) return this._pCall("climate", st.state === "off" ? "turn_on" : "turn_off", { entity_id: c.entity });
+        return this._pCall("climate", "set_hvac_mode", { entity_id: c.entity, hvac_mode: st?.state === "off" ? (c.on_mode || "heat") : "off" }); }
+      case "acm": return this._pCall("climate", "set_hvac_mode", { entity_id: c.entity, hvac_mode: n.dataset.o });
+      case "acf": return this._pCall("climate", "set_fan_mode", { entity_id: c.entity, fan_mode: n.dataset.o });
+      case "acs": return this._pCall("climate", "set_swing_mode", { entity_id: c.entity, swing_mode: n.dataset.o });
+      case "acp": { const st = this._st(c.entity), ps = st?.attributes?.preset_modes || [], none = ps.find((x) => /^none$/i.test(x));
+        return this._pCall("climate", "set_preset_mode", { entity_id: c.entity, preset_mode: st?.attributes?.preset_mode === n.dataset.o && none ? none : n.dataset.o }); }
       case "boost": { const bo = (Array.isArray(c.boost) ? c.boost : [c.boost])[+n.dataset.k || 0];
         if (bo.script) return this._pCall("script", "turn_on", { entity_id: bo.script });
         return this._pCall(...(bo.action || "tado.set_climate_timer").split("."), { entity_id: c.entity, ...(bo.data || { time_period: `00:${String(bo.minutes ?? 30).padStart(2, "0")}:00`, temperature: bo.temperature ?? 21 }) }); }
@@ -2087,14 +2125,25 @@ Object.assign(FloorplanCard.prototype, {
     const tgt = this._pTgt ?? a.temperature, air = this._pAir(room), rt = this._num(air.temperature) ?? (a.current_temperature != null ? +a.current_temperature : null);
     const rh = this._num(air.humidity) ?? (a.current_humidity != null ? +a.current_humidity : null);
     const cap = (x) => x ? x[0].toUpperCase() + x.slice(1) : "";
-    let h = this._pSheetHead(c.name || "Heating", fpEsc(cap(act)), !off, "hvac") + `<div class="sb">`;
+    const ac = this._pAC(st);
+    let h = this._pSheetHead(c.name || (ac ? "Air conditioning" : "Heating"), ac ? (off ? "Off" : this._pACMode(st.state)) : fpEsc(cap(act)), !off, "hvac") + `<div class="sb">`;
     // target (v1.1.3: layout A after trying the dial)
-    h += `<div class="tgt"><button class="ib big" data-a="tgt" data-d="-1" aria-label="Lower">−</button><div><b>${off ? "Off" : tgt != null ? Number(tgt).toFixed(1) + "°" : "–"}</b><small>${off ? "heating off" : "target"}</small></div><button class="ib big" data-a="tgt" data-d="1" aria-label="Raise">+</button></div>`;
+    h += `<div class="tgt"><button class="ib big" data-a="tgt" data-d="-1" aria-label="Lower">−</button><div><b>${off ? "Off" : tgt != null ? Number(tgt).toFixed(1) + "°" : "–"}</b><small>${off ? (ac ? "turned off" : "heating off") : "target"}</small></div><button class="ib big" data-a="tgt" data-d="1" aria-label="Raise">+</button></div>`;
     // readings first (v1.1.5), icons in the same colours as the room's graphs: temperatures orange, humidity blue
-    const tiles = [rt != null ? ["therm2", "Room", `${rt.toFixed(1)}°`, "var(--fp-hot)"] : null, a.current_temperature != null && this._num(air.temperature) != null ? ["stat", "Thermostat", `${Number(a.current_temperature).toFixed(1)}°`, "color-mix(in srgb,var(--fp-hot) 60%,var(--fp-muted))"] : null, rh != null ? ["drop", "Humidity", `${Math.round(rh)}%`, "var(--fp-cold)"] : null].filter(Boolean);
+    const en = this._pEnergy(c);
+    const tiles = [rt != null ? ["therm2", "Room", `${rt.toFixed(1)}°`, "var(--fp-hot)"] : null, a.current_temperature != null && this._num(air.temperature) != null ? ["stat", ac ? "Unit" : "Thermostat", `${Number(a.current_temperature).toFixed(1)}°`, "color-mix(in srgb,var(--fp-hot) 60%,var(--fp-muted))"] : null, rh != null ? ["drop", "Humidity", `${Math.round(rh)}%`, "var(--fp-cold)"] : null, en ? ["bolt", "Today", fpEsc(en).replace(/ (\S+)$/, "<em>$1</em>"), "var(--warning-color,#ffa600)"] : null].filter(Boolean);
     const tgtH = h.slice(h.lastIndexOf('<div class="tgt">')); h = h.slice(0, h.lastIndexOf('<div class="tgt">'));
-    if (tiles.length) h += `<div class="hst">${tiles.map(([ic, l, v, col]) => `<div><i style="color:${col};background:color-mix(in srgb,${col} 14%,transparent)">${FP_IC[ic]}</i><span><small>${l}</small><b>${v}</b></span></div>`).join("")}</div>`;
-    const foot = tgtH
+    if (tiles.length) h += `<div class="hst${tiles.length > 3 ? " n4" : ""}">${tiles.map(([ic, l, v, col]) => `<div><i style="color:${col};background:color-mix(in srgb,${col} 14%,transparent)">${FP_IC[ic]}</i><span><small>${l}</small><b>${v}</b></span></div>`).join("")}</div>`;
+    // aircon choices under the target: mode, fan, swing, presets (only the lists the unit reports)
+    const acRows = !ac ? "" : (() => {
+      const row = (title, act2, list, cur, lab) => list.length > 1 ? `<p>${title}</p><div class="chips2">${list.map((o) => `<button class="chip2${o === cur ? " on" : ""}" data-a="${act2}" data-o="${fpEsc(o)}">${fpEsc(lab(o))}</button>`).join("")}</div>` : "";
+      const fm = a.fan_modes || [];
+      return row("Mode", "acm", (a.hvac_modes || []).filter((m) => m !== "off"), st.state, (m) => this._pACMode(m))
+        + row("Fan", "acf", fm, a.fan_mode, (m) => this._pACFan(m, fm))
+        + row("Airflow", "acs", a.swing_modes || [], a.swing_mode, (m) => this._pACSwing(m))
+        + row("Presets", "acp", (a.preset_modes || []).filter((m) => !/^none$/i.test(m)), a.preset_mode, (m) => m === "eco" ? "Eco" : m === "boost" ? "Powerful" : m[0].toUpperCase() + m.slice(1));
+    })();
+    const foot = tgtH + acRows
       + (c.boost ? (() => {
         // boost: one or more chips; with `timer:` running it shows when it ends, and `cancel:` stops it (Nest scripts, v1.2.0)
         const bs = Array.isArray(c.boost) ? c.boost : [c.boost], tm = this._st(bs[0].timer), run = tm && tm.state === "active";
@@ -2118,14 +2167,17 @@ Object.assign(FloorplanCard.prototype, {
     for (let t = f6.getTime(); t < t1 - 3600e3; t += 6 * 3600e3) grid += `<line x1="${X(t).toFixed(1)}" x2="${X(t).toFixed(1)}" y1="${T}" y2="${H - B}" class="gl"/><text x="${X(t).toFixed(1)}" y="${H - 5}" text-anchor="middle">${String(new Date(t).getHours()).padStart(2, "0")}:00</text>`;
     grid += `<text x="${W - Rr}" y="${H - 5}" text-anchor="end">now</text>`;
     let shade = "", s0 = null, heatMs = 0;
-    d.forEach((p, i) => { const e = d[i + 1] ? d[i + 1].t : t1; if (p.heat && s0 == null) s0 = p.t; if (s0 != null && (!d[i + 1] || !d[i + 1].heat)) { const xa = X(s0), xb = X(e); heatMs += e - Math.max(s0, t0); shade += `<rect x="${xa.toFixed(1)}" y="${T}" width="${Math.max(0.8, xb - xa).toFixed(1)}" height="${H - T - B}" fill="var(--fp-hot)" opacity=".09"/><rect x="${xa.toFixed(1)}" y="${H - B - 4}" width="${Math.max(1.5, xb - xa).toFixed(1)}" height="4" rx="1" fill="var(--fp-hot)"/>`; s0 = null; } });
+    // heating shows when it actually heated; an aircon (no hvac_action) shows when it was on, cooling blocks in blue
+    const run = (p) => p && (ac && p.heat == null ? p.mode && p.mode !== "off" && p.mode !== "unavailable" : p.heat), shc = (p) => ac && /^(cool|dry)$/.test(p.mode) ? "var(--fp-cold)" : ac && p.mode === "fan_only" ? "var(--fp-fan)" : "var(--fp-hot)";
+    let sc = null;
+    d.forEach((p, i) => { const e = d[i + 1] ? d[i + 1].t : t1; if (run(p) && s0 == null) { s0 = p.t; sc = shc(p); } if (s0 != null && (!run(d[i + 1]) || shc(d[i + 1]) !== sc)) { const xa = X(s0), xb = X(e); heatMs += e - Math.max(s0, t0); shade += `<rect x="${xa.toFixed(1)}" y="${T}" width="${Math.max(0.8, xb - xa).toFixed(1)}" height="${H - T - B}" fill="${sc}" opacity=".09"/><rect x="${xa.toFixed(1)}" y="${H - B - 4}" width="${Math.max(1.5, xb - xa).toFixed(1)}" height="4" rx="1" fill="${sc}"/>`; s0 = null; } });
     const step = (key) => { let s = ""; pts.forEach((p, i) => { if (!isFinite(p[key])) return; s += `${s ? " L" : "M"}${X(p.t).toFixed(1)},${Y(p[key]).toFixed(1)}`; const nx = pts[i + 1] ? pts[i + 1].t : t1; s += ` L${X(nx).toFixed(1)},${Y(p[key]).toFixed(1)}`; }); return s; };
     const cur = fpResample(pts.map((p) => [p.t, p.cur]), t0, t1, 96).map(([t, v]) => [X(t), Y(v)]), line = fpCurve(cur);
     const last = cur[cur.length - 1], gid = `${this._uid}-hga`;
     const area = last ? `${line} L${last[0].toFixed(1)},${H - B} L${cur[0][0].toFixed(1)},${H - B} Z` : "";
     h += `<svg class="hg2" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="${gid}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--fp-hot)" stop-opacity=".3"/><stop offset="1" stop-color="var(--fp-hot)" stop-opacity="0"/></linearGradient></defs>${grid}${shade}<path d="${area}" fill="url(#${gid})"/><path d="${step("tgt")}" fill="none" stroke="var(--fp-muted)" stroke-width="1.2" stroke-dasharray="3 3"/><path d="${line}" fill="none" stroke="var(--fp-hot)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>${last ? `<circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="3.5" fill="var(--fp-hot)" stroke="var(--ha-card-background,var(--card-background-color,#111a2e))" stroke-width="2"/>` : ""}</svg>`;
     const hm = Math.round(heatMs / 60000);
-    h += `<div class="hlg"><span><i style="background:var(--fp-hot)"></i>Room</span><span><i class="dash"></i>Target</span><span><i style="background:var(--fp-hot);height:4px"></i>Heating on · ${hm >= 60 ? `${Math.floor(hm / 60)} h ${hm % 60} min` : `${hm} min`}</span></div>`;
+    h += `<div class="hlg"><span><i style="background:var(--fp-hot)"></i>Room</span><span><i class="dash"></i>Target</span><span><i style="background:var(--fp-hot);height:4px"></i>${ac ? "On" : "Heating on"} · ${hm >= 60 ? `${Math.floor(hm / 60)} h ${hm % 60} min` : `${hm} min`}</span></div>`;
     return h + foot + `</div>`;
   },
 });
