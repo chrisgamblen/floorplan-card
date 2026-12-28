@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.6.4
+
+- Room names, readings and plan icons are one fixed size, so every card on every dashboard matches. They used to grow with the card's width.
+
 ## v1.6.3
 
 - Fixed: in a room popup, a Motion tile's icon showed in the popup's top-left corner (v1.6.2's new motion layer shared its class name).

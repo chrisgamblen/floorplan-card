@@ -2,7 +2,7 @@
  * Vector walls, per-room masked lighting (light never leaks through walls), openings that change colour when open,
  * motion pulses, and a room popup per room (custom:floorplan-room-card). The version is FP_VERSION below.
  */
-const FP_VERSION = "1.6.3";
+const FP_VERSION = "1.6.4";
 const FP_RM = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
 const FP_GLIDE = { duration: 200, easing: "cubic-bezier(.2,.7,.3,1)" }; // the standard glide for size changes
 const FP_PLANS = new Map(); // plan URL -> JSON text, checked with the server once per app session
@@ -363,7 +363,8 @@ class FloorplanCard extends HTMLElement {
     this._lastTv = null;
     const ov = this._$("ov");
     ov.setAttribute("width", Wc); ov.setAttribute("height", PH + 4); ov.setAttribute("viewBox", `0 0 ${Wc} ${PH + 4}`);
-    this._gs = Math.max(0.8, Math.min(1.4, avail / 380)); // from the card width, not the plan, so text and icons match the other cards even when max_aspect shrinks the plan
+    // text and icon size (v1.6.4): one fixed size, so every card on every dashboard matches (it used to grow with the card's width)
+    this._gs = 1;
     this._lastOv = null;
     this._render();
   }
