@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.6.2
+
+Lighter animations, for small PCs and wall tablets.
+
+- Motion pulses are drawn in their own layer and move on the graphics chip, so the plan no longer repaints every frame while a sensor detects motion. They look the same and are still clipped to their room.
+- Extractor fans spin, and presence dots and seats breathe, the same way.
+- The air conditioning drawing sits in its own layer, so it no longer repaints the labels and openings around it.
+- With reduced motion turned on, pulses, fans and presence hold still.
+
 ## v1.6.1
 
 - Air conditioners get their own popup controls: mode, fan speed, airflow and presets, from the lists the unit reports. Off shows a power button; on, the target buttons.

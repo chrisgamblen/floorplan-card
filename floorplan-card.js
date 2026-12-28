@@ -2,7 +2,7 @@
  * Vector walls, per-room masked lighting (light never leaks through walls), openings that change colour when open,
  * motion pulses, and a room popup per room (custom:floorplan-room-card). The version is FP_VERSION below.
  */
-const FP_VERSION = "1.6.1";
+const FP_VERSION = "1.6.2";
 const FP_RM = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
 const FP_GLIDE = { duration: 200, easing: "cubic-bezier(.2,.7,.3,1)" }; // the standard glide for size changes
 const FP_PLANS = new Map(); // plan URL -> JSON text, checked with the server once per app session
@@ -251,6 +251,8 @@ class FloorplanCard extends HTMLElement {
             <g id="wtall" style="display:none">${side}<use href="#${u}-wallp" class="walls" transform="translate(0,-16)"/></g>
           </svg></div>
           <svg class="overlay tvl" id="tvl"></svg>
+          <svg class="overlay lp" id="ovl"></svg>
+          <div class="overlay mot" id="mot"></div>
           <svg class="overlay" id="ov"></svg>
         </div>
         <div class="pnl" id="pnl" hidden></div>
@@ -356,7 +358,8 @@ class FloorplanCard extends HTMLElement {
       PH = s * (maxy - miny) + 16;
     }
     this._$("wrap").style.height = PH + 4 + "px";
-    for (const id of ["tvl", "ov"]) { const e = this._$(id); e.setAttribute("width", Wc); e.setAttribute("height", PH + 4); e.setAttribute("viewBox", `0 0 ${Wc} ${PH + 4}`); }
+    for (const id of ["tvl", "ovl", "ov"]) { const e = this._$(id); e.setAttribute("width", Wc); e.setAttribute("height", PH + 4); e.setAttribute("viewBox", `0 0 ${Wc} ${PH + 4}`); }
+    const mo = this._$("mot"); mo.style.width = Wc + "px"; mo.style.height = PH + 4 + "px"; this._lastMot = null; this._lastLp = null; this._ovW = Wc; this._ovH = PH + 4;
     this._lastTv = null;
     const ov = this._$("ov");
     ov.setAttribute("width", Wc); ov.setAttribute("height", PH + 4); ov.setAttribute("viewBox", `0 0 ${Wc} ${PH + 4}`);
@@ -517,7 +520,7 @@ class FloorplanCard extends HTMLElement {
     const pts = [A];
     for (let k = 0; k <= 18; k++) { const a = base - fov / 2 + (fov * k) / 18; pts.push(PR([ax + Math.cos(a) * range, ay + Math.sin(a) * range])); }
     let h = `<defs><radialGradient id="${id}-g" gradientUnits="userSpaceOnUse" cx="${A[0]}" cy="${A[1]}" r="${(range * K).toFixed(1)}"><stop offset="0" stop-color="var(--fp-motion)" stop-opacity=".22"/><stop offset=".55" stop-color="var(--fp-motion)" stop-opacity=".07"/><stop offset="1" stop-color="var(--fp-motion)" stop-opacity="0"/></radialGradient></defs>`;
-    h += `<g ${clip}><path d="M${pts.map((p) => p.map((v) => v.toFixed(1)).join(",")).join(" L")}Z" fill="url(#${id}-g)" class="pres-fan" filter="url(#${u}-og)"/>`;
+    h += `<g ${clip}><path d="M${pts.map((p) => p.map((v) => v.toFixed(1)).join(",")).join(" L")}Z" fill="url(#${id}-g)" class="pres-fan" filter="url(#${u}-og)"/><!--fp-anim-->`;
     // where the target is: along the sensor's aim at the reported distance
     const dcm = s.distance ? this._num(s.distance) : null;
     const du = Math.max(18, Math.min(range * 0.95, dcm != null ? dcm / (s.unit_cm || 1.18) : L0));
@@ -615,7 +618,7 @@ class FloorplanCard extends HTMLElement {
 
   // ---------- overlay: icons, openings, labels, tap areas ----------
   _overlay() {
-    const PR = this._proj, gs = this._gs; let h = "";
+    const PR = this._proj, gs = this._gs; let h = "", mot = "", lp = "";
     h += `<defs><radialGradient id="${this._uid}-mg"><stop offset="0" stop-color="var(--fp-motion)" stop-opacity=".45"/><stop offset=".5" stop-color="var(--fp-motion)" stop-opacity=".16"/><stop offset="1" stop-color="var(--fp-motion)" stop-opacity="0"/></radialGradient><filter id="${this._uid}-og" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="${2.2 * gs}"/></filter>${this._rooms.map((r) => `<clipPath id="${this._uid}-c-${r.id}"><polygon points="${r.pts.map((p) => PR(p).join(",")).join(" ")}"/></clipPath>`).join("")}</defs>`;
     for (const r of this._rooms) if (r.tap !== false) h += `<polygon class="hit" data-room="${r.id}" points="${r.pts.map((p) => PR(p).join(",")).join(" ")}"/>`;
     for (const f of this._fixtures) {
@@ -695,8 +698,18 @@ class FloorplanCard extends HTMLElement {
       const v = this._isOpen(s.entity);
       if (s.seg && s.kind === "door" && s.hinge) { h += this._door(s, v); continue; }
       if (s.seg && s.kind === "door" && s.pocket) { h += this._pocket(s, v); continue; }
-      if (s.kind === "climate") { h += this._climate(s); continue; }
-      if (s.kind === "presence") { h += this._presence(s); continue; }
+      // looping drawings (aircon, presence, extractor fans) go in their own layer (#ovl, v1.6.2): while they move, the browser
+      // repaints only them, not every label, opening and tap area of the overlay
+      if (s.kind === "climate") { lp += this._climate(s); continue; }
+      if (s.kind === "presence") {
+        // presence: the still field of view stays in the overlay; the dot, seat and arcs breathe as one box on the graphics chip
+        const pr = this._presence(s), cut = pr.indexOf("<!--fp-anim-->");
+        if (cut < 0) { h += pr; continue; }
+        const open = pr.lastIndexOf("<g ", cut), mv = s.moving ? this._isOpen(s.moving) : false;
+        h += pr.slice(0, cut) + "</g>";
+        mot += `<svg class="pp${mv ? "" : " br"}" width="${this._ovW}" height="${this._ovH}" viewBox="0 0 ${this._ovW} ${this._ovH}">${pr.slice(open, pr.indexOf(">", open) + 1)}${pr.slice(cut + 14)}</svg>`;
+        continue;
+      }
       if (s.kind === "tv") {
         // TV (v1.2.7): the screen is a line on the unit, cool screen blue when in use; its light cone lives in its own layer (_tvLayer)
         const on = this._tvOn(s), [a, b] = s.seg.map(PR);
@@ -722,15 +735,18 @@ class FloorplanCard extends HTMLElement {
         // extractor fan: hidden when off; three green blades spinning when it runs (v1.1.1: no circle, same green as the fan tiles)
         const [x, y] = PR(s.at), on = this._st(s.entity)?.state === "on", k = ((s.size || 18) * gs) / 24;
         const blade = "M12 10c-1-4 0-7 3-7s3 4-1 7z";
-        if (on) h += `<g transform="translate(${(x - 12 * k).toFixed(2)},${(y - 12 * k).toFixed(2)}) scale(${k.toFixed(3)})"><g class="xfan${on ? " on" : ""}"><circle cx="12" cy="12" r="2"/><path d="${blade}"/><path d="${blade}" transform="rotate(120 12 12)"/><path d="${blade}" transform="rotate(240 12 12)"/></g></g>`;
+        if (on) mot += `<svg class="xf" viewBox="0 0 24 24" style="left:${(x - 12 * k).toFixed(2)}px;top:${(y - 12 * k).toFixed(2)}px;width:${(24 * k).toFixed(2)}px;height:${(24 * k).toFixed(2)}px"><g class="xfan on"><circle cx="12" cy="12" r="2"/><path d="${blade}"/><path d="${blade}" transform="rotate(120 12 12)"/><path d="${blade}" transform="rotate(240 12 12)"/></g></svg>`;
       } else if (s.kind === "velux") {
         // roof window glyph (traced from a classic skylight icon), glass colour when shut, open colour when open
         const [x, y] = PR(s.at), k = (s.size || 12) * gs / 256;
         h += `<path transform="translate(${x},${y}) scale(${k.toFixed(4)})" d="${FP_VELUX}" fill-rule="evenodd" class="${v ? "velux open-fill" : "velux"}"/>`;
       } else if (s.kind === "motion" && v) {
         const [x, y] = PR(s.at), room = s.room || this._roomAt(s.at);
-        const clip = room ? `clip-path="url(#${this._uid}-c-${room})"` : "";
-        h += `<g ${clip}><g transform="translate(${x},${y})"><circle r="${30 * gs}" fill="url(#${this._uid}-mg)"/><circle r="${11 * gs}" class="motion pulse"/><circle r="${11 * gs}" class="motion pulse p2"/><circle r="${3.6 * gs}" class="motion-dot"/></g></g>`;
+        // v1.6.2: the glow and the two rings are HTML in their own layer (#mot), so the browser moves them on the graphics
+        // chip; as SVG they repainted the plan every frame while anything detected motion (slow on small wall PCs)
+        const rp = this._rooms.find((r) => r.id === room), R = 11 * gs, G = 30 * gs, px = (v) => v.toFixed(1) + "px";
+        mot += `<div class="mc"${rp ? ` style="clip-path:polygon(${rp.pts.map((p) => PR(p).map(px).join(" ")).join(",")})"` : ""}><i class="mg" style="left:${px(x - G)};top:${px(y - G)};width:${px(2 * G)};height:${px(2 * G)}"></i><i class="mr" style="left:${px(x - R - 1.1)};top:${px(y - R - 1.1)};width:${px(2 * R + 2.2)};height:${px(2 * R + 2.2)}"></i><i class="mr p2" style="left:${px(x - R - 1.1)};top:${px(y - R - 1.1)};width:${px(2 * R + 2.2)};height:${px(2 * R + 2.2)}"></i></div>`;
+        h += `<circle cx="${x}" cy="${y}" r="${3.6 * gs}" class="motion-dot"/>`;
       }
     }
     for (const c of this._config.cameras || []) {
@@ -758,6 +774,17 @@ class FloorplanCard extends HTMLElement {
       if (parts.length || dot) h += `<text class="${cls}" x="${x}" y="${y + ts * 1.45}" style="font-size:${ts}px">${parts.join(" · ")}${parts.length && dot ? (this._config.co2_style === "dot" ? " " : " · ") : ""}${dot}</text>`;
     }
     this._tvLayer();
+    const mo = this._$("mot");
+    if (mo && mot !== this._lastMot) {
+      this._lastMot = mot; mo.innerHTML = mot;
+      // same page clock as the SVG loops, so a redraw doesn't restart a pulse mid-ring
+      try { for (const a of mo.getAnimations({ subtree: true })) a.startTime = 0; } catch (e) { /* restarts */ }
+    }
+    const ol = this._$("ovl");
+    if (ol && lp !== this._lastLp) {
+      this._lastLp = lp; ol.innerHTML = lp;
+      try { for (const a of ol.getAnimations({ subtree: true })) if (a.effect && a.effect.getTiming().iterations === Infinity) a.startTime = 0; } catch (e) { /* restarts */ }
+    }
     const ov = this._$("ov");
     if (h === this._lastOv) return; // unchanged: keep the DOM so animations and hover are not restarted
     this._lastOv = h;
@@ -895,6 +922,13 @@ class FloorplanCard extends HTMLElement {
       .motion{fill:none;stroke:var(--fp-motion);stroke-width:2.2} .motion-dot{fill:var(--fp-motion);filter:drop-shadow(0 0 3px var(--fp-motion))}
       .pulse{animation:fp-pulse 2s ease-out infinite;transform-box:fill-box;transform-origin:center}
       .pulse.p2{animation-delay:-1s}
+      .lp{will-change:transform}.mot{pointer-events:none}
+      .mot svg{position:absolute;left:0;top:0;overflow:visible}.mot svg *{animation:none!important}.mot .pp.br{will-change:opacity;animation:fp-pres 3.2s ease-in-out infinite}
+      .mot .xf{will-change:transform;animation:fp-xspin 1.1s linear infinite}
+      @media (prefers-reduced-motion:reduce){.mot .pp.br,.mot .xf{animation:none}}.mot .mc{position:absolute;inset:0}.mot i{position:absolute;border-radius:50%;pointer-events:none}
+      .mot .mg{background:radial-gradient(closest-side,color-mix(in srgb,var(--fp-motion) 45%,transparent),color-mix(in srgb,var(--fp-motion) 16%,transparent) 50%,transparent)}
+      .mot .mr{box-sizing:border-box;border:2.2px solid var(--fp-motion);will-change:transform,opacity;animation:fp-pulse 2s ease-out infinite}.mot .mr.p2{animation-delay:-1s}
+      @media (prefers-reduced-motion:reduce){.mot .mr{animation:none;opacity:.5}.mot .mr.p2{display:none}}
       @keyframes fp-pulse{0%{transform:scale(.3);opacity:1}100%{transform:scale(2.4);opacity:0}}
       .cam rect,.cam path{fill:none;stroke:var(--fp-muted);stroke-width:1.2} .cam line{stroke:var(--fp-muted);stroke-width:1.2}
       .cam{opacity:.6} .cam.na{opacity:.25}
