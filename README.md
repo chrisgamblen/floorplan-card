@@ -137,7 +137,7 @@ panel:
     - heading: Ceiling            # optional, splits a long list into groups
     - entity: light.lounge_ceiling
       name: Ceiling
-      icon: spots                 # spots | lamp | strip | plug | fan, or any mdi: icon
+      icon: spots                 # spots | lamp | strip | plug | fan (tiles use these built-in icons)
       confirm: night              # true | night | always
       warning: binary_sensor.lounge_dimmer_load_error
     - entity: light.lounge_strip
