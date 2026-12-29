@@ -2,7 +2,7 @@
  * Vector walls, per-room masked lighting (light never leaks through walls), openings that change colour when open,
  * motion pulses, and a room popup per room (custom:floorplan-room-card). The version is FP_VERSION below.
  */
-const FP_VERSION = "1.6.5";
+const FP_VERSION = "1.6.6";
 const FP_RM = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
 const FP_GLIDE = { duration: 200, easing: "cubic-bezier(.2,.7,.3,1)" }; // the standard glide for size changes
 const FP_PLANS = new Map(); // plan URL -> JSON text, checked with the server once per app session
@@ -966,7 +966,7 @@ class FloorplanCard extends HTMLElement {
       .opt.open{border-color:color-mix(in srgb,var(--fp-open) 55%,transparent);background:color-mix(in srgb,var(--fp-open) 10%,transparent)}.opt.open .fi,.opt.open small{color:var(--fp-open)}
       .opt.mot{border-color:color-mix(in srgb,var(--purple-color,#a78bfa) 55%,transparent);background:color-mix(in srgb,var(--purple-color,#a78bfa) 10%,transparent)}.opt.mot .fi,.opt.mot small{color:var(--purple-color,#a78bfa)}
       .row.media{flex-wrap:wrap}.mart{width:40px;height:40px;border-radius:8px;object-fit:cover;flex:none;background:color-mix(in srgb,var(--fp-text) 6%,transparent)}
-      .yhost{display:block;margin-top:8px}.yhost:empty{display:none}
+      .yhost,.mchost{display:block;margin-top:8px}.yhost:empty{display:none}
       .mqw .mq{display:inline-block}.mqw.scroll{text-overflow:clip}.mqw.scroll .mq{animation:fpmq var(--mq-time,10s) ease-in-out infinite}
       @keyframes fpmq{0%,20%{transform:translateX(0)}50%,70%{transform:translateX(var(--mq-dist))}100%{transform:translateX(0)}}
       @media (prefers-reduced-motion:reduce){.mqw.scroll .mq{animation:none}}
@@ -1416,7 +1416,7 @@ Object.assign(FloorplanCard.prototype, {
   // ----- open / close -----
   _pOpen(id) {
     const room = this._pCfg(id); if (!room) return false;
-    this._pRoom = id; this._pAutoOpen = null; this._pSheet = null; this._pHist = null; this._pHistAt = 0; this._pCam = null; this._pYoto = null; this._pYLib = null;
+    this._pRoom = id; this._pAutoOpen = null; this._pSheet = null; this._pHist = null; this._pHistAt = 0; this._pCam = null; this._pYoto = null; this._pYLib = null; this._pMC = null;
     this._watch = null; // panel entities join the watch list while it's open
     const el = this._$("pnl");
     el.hidden = false; el.scrollTop = 0;
@@ -1450,7 +1450,7 @@ Object.assign(FloorplanCard.prototype, {
     const el = this._$("pnl"); if (!el) return;
     el.classList.remove("open"); this._pSheet = null;
     clearInterval(this._pTick); clearInterval(this._pSec);
-    setTimeout(() => { if (!el.classList.contains("open")) { el.hidden = true; el.innerHTML = ""; this._pRoom = null; this._pCam = null; this._pYoto = null; this._pYLib = null; this._watch = null; } }, 260);
+    setTimeout(() => { if (!el.classList.contains("open")) { el.hidden = true; el.innerHTML = ""; this._pRoom = null; this._pCam = null; this._pYoto = null; this._pYLib = null; this._pMC = null; this._watch = null; } }, 260);
   },
 
   async _pFetchHist(withClimate) {
@@ -1507,7 +1507,7 @@ Object.assign(FloorplanCard.prototype, {
       this._pBind(room, kids[i]);
       if (kids[i].querySelector("#pcam")) { const w = 500 - (Date.now() - (this._pOpenedAt || 0)); w > 0 ? setTimeout(() => this._pRoom && this._pCamera(this._pCfg(this._pRoom)), w) : this._pCamera(room); }
       kids[i].querySelectorAll(".mprog i").forEach((b) => this._pProg(b));
-      this._pYotoAttach(room, kids[i]);
+      this._pYotoAttach(room, kids[i]); this._pCardAttach(room, kids[i]);
       if (kids[i].querySelector(".mqw")) requestAnimationFrame(() => kids[i].querySelectorAll(".mqw").forEach((el) => this._pMq(el)));
     });
     this._pSheetRender(room);
@@ -1769,9 +1769,24 @@ Object.assign(FloorplanCard.prototype, {
     b.style.width = `${(now / dur) * 100}%`;
     if (play && now < dur) b.animate([{ width: `${(now / dur) * 100}%` }, { width: "100%" }], { duration: (dur - now) * 1000, easing: "linear", fill: "forwards" });
   },
-  _pMedia(p) { return (Array.isArray(p.media) ? p.media : p.media ? [p.media] : []).map((m) => this._pObj(m)).filter((m) => m.entity); },
+  _pMedia(p) { return (Array.isArray(p.media) ? p.media : p.media ? [p.media] : []).map((m) => this._pObj(m)).filter((m) => m.entity || m.card); },
   // Yotos use the Yoto player card when it's loaded (v1.4.0); without it they fall back to the row below
-  _pYotoHass(h) { if (this._pYoto) for (const k in this._pYoto) this._pYoto[k].hass = h; if (this._pYLib) this._pYLib.hass = h; },
+  _pYotoHass(h) { if (this._pYoto) for (const k in this._pYoto) this._pYoto[k].hass = h; if (this._pYLib) this._pYLib.hass = h; if (this._pMC) for (const k in this._pMC) this._pMC[k].hass = h; },
+  // a media entry with `card:` (v1.6.6) shows that Lovelace card in place of the row (a media card for a TV, say): built once
+  // per popup, kept across redraws and given hass on every update, like the camera
+  async _pCardAttach(room, root) {
+    const boxes = root.querySelectorAll(".mchost"); if (!boxes.length) return;
+    let helpers; try { helpers = await window.loadCardHelpers(); } catch (e) { return; }
+    boxes.forEach((box) => {
+      const i = +box.dataset.i, m = this._pMedia(room.panel)[i]; if (!m || !m.card) return;
+      this._pMC = this._pMC || {};
+      const key = JSON.stringify(m.card);
+      let el = this._pMC[i];
+      if (!el || el._fpKey !== key) { el = helpers.createCardElement(Object.assign({}, m.card)); el._fpKey = key; this._pMC[i] = el; }
+      el.hass = this._hass;
+      if (el.parentNode !== box) box.replaceChildren(el);
+    });
+  },
   _pYotoOk(m) { return /yoto/i.test(m.entity) && m.yoto_card !== false && !!customElements.get("yoto-player-card"); },
   _pYotoAttach(room, root) {
     root.querySelectorAll(".yhost").forEach((box) => {
@@ -1790,6 +1805,7 @@ Object.assign(FloorplanCard.prototype, {
     });
   },
   _pMediaRow(m, i = 0) {
+    if (m.card) return `<div class="mchost" data-i="${i}" data-keep></div>`;
     if (this._pYotoOk(m)) return `<div class="yhost" data-i="${i}" data-keep></div>`;
     // resources load in any order: if the Yoto card arrives after us, redraw with it
     if (/yoto/i.test(m.entity) && m.yoto_card !== false && !this._pYWait) { this._pYWait = 1; customElements.whenDefined("yoto-player-card").then(() => { if (this._pRoom) { this._pLast = null; this._pParts = []; this._pRender(); } }); }
@@ -2259,7 +2275,7 @@ class FloorplanRoomCard extends FloorplanCard {
     // closed while on one of our levels: go back past them so the dialog's own entry is what's left
     const d = history.state && history.state.dialogData;
     if (d && d.dialogId === this._hid) history.go(-d.depth);
-    clearInterval(this._pTick); clearInterval(this._pSec); this._pRoom = null; this._pCam = null; this._pParts = null; const el = this._$ && this._$("pnl"); if (el) el.innerHTML = ""; }
+    clearInterval(this._pTick); clearInterval(this._pSec); this._pRoom = null; this._pCam = null; this._pMC = null; this._pParts = null; const el = this._$ && this._$("pnl"); if (el) el.innerHTML = ""; }
   _popupHost() {
     // the browser_mod popup element HA's dialog manager knows (the one with closeDialog), up through the shadow roots
     let n = this, any = null;

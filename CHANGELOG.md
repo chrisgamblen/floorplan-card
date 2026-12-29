@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.6.6
+
+- A media entry can be any Lovelace card (`- card: {...}`), shown in place of the media row. It is built once per popup and kept up to date, like the camera.
+
 ## v1.6.5
 
 - A media player that is unavailable shows no play or stop buttons, since they can't do anything.

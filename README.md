@@ -191,6 +191,7 @@ panel:
       shortcuts:
         - {name: Radio, image: /local/images/radio.png, content_id: 'Radio/Station'}
         - {name: Playlist, script: script.lounge_playlist}
+    - card: {type: custom:my-media-card, entity: media_player.lounge_tv}   # any Lovelace card in place of a row
   camera: camera.lounge            # or {card: {...any camera card config...}}
   openings:
     - {entity: binary_sensor.lounge_window, name: Window}
