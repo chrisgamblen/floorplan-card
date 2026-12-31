@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.7.0
+
+- A room popup's `climate:` can be any Lovelace card (`climate: {card: {...}}`), shown in place of the climate row, as media entries already can.
+
 ## v1.6.6
 
 - A media entry can be any Lovelace card (`- card: {...}`), shown in place of the media row. It is built once per popup and kept up to date, like the camera.

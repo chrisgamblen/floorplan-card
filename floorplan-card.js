@@ -2,7 +2,7 @@
  * Vector walls, per-room masked lighting (light never leaks through walls), openings that change colour when open,
  * motion pulses, and a room popup per room (custom:floorplan-room-card). The version is FP_VERSION below.
  */
-const FP_VERSION = "1.6.6";
+const FP_VERSION = "1.7.0";
 const FP_RM = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
 const FP_GLIDE = { duration: 200, easing: "cubic-bezier(.2,.7,.3,1)" }; // the standard glide for size changes
 const FP_PLANS = new Map(); // plan URL -> JSON text, checked with the server once per app session
@@ -1321,11 +1321,11 @@ Object.assign(FloorplanCard.prototype, {
     (p.lights || []).forEach((l) => { add(l.entity); add(l.warning); add(l.presets); add(l.speed); });
     (p.scenes || []).forEach((x) => add(x.entity));
     const a = this._pAir(room); Object.values(a._l).flat().forEach((x) => add(x.entity));
-    const c = this._pObj(p.climate); add(c.entity);
+    const c = this._pClim(p); add(c.entity);
     const f = this._pObj(p.fan); ["entity", "speed", "mode", "night", "swing_h", "swing_v", "timer"].forEach((k) => add(f[k]));
     this._pBlinds(p).forEach((b) => add(b.entity));
     (p.safety || []).forEach((d) => { add(d.alarm); add(d.battery); add(d.mute); add(d.fault); });
-    const bo = this._pObj(p.climate).boost; if (bo) add(bo.timer);
+    const bo = this._pClim(p).boost; if (bo) add(bo.timer);
     this._pMedia(p).forEach((m) => { add(m.entity); add(m.sleep_timer); });
     (p.openings || []).forEach((o) => add(o.entity || o));
     this._pAutoSecs(p, room).forEach((sec) => sec.items.forEach((x) => { add(x.entity); add(x.time); }));
@@ -1467,7 +1467,7 @@ Object.assign(FloorplanCard.prototype, {
         for (const id of ids) { out[id] = (r[id] || []).map((p) => [p.lu * 1000, parseFloat(p.s)]).filter((p) => isFinite(p[1])); FP_HCACHE[`${hrs}:${id}`] = { at, pts: out[id] }; }
       }
       // the 24h heating history is big (full attributes) and only the heating sheet uses it: fetched when that opens
-      const c = this._pObj(room.panel.climate).entity;
+      const c = this._pClim(room.panel).entity;
       if (c && withClimate) {
         const r = await this._hass.callWS({ type: "history/history_during_period", start_time: new Date(Date.now() - 24 * 3600e3).toISOString(), entity_ids: [c], minimal_response: false, no_attributes: false, significant_changes_only: false });
         out[c] = (r[c] || []).map((p) => ({ t: (p.lu || p.lc) * 1000, cur: parseFloat(p.a?.current_temperature), tgt: parseFloat(p.a?.temperature), heat: p.a?.hvac_action ? p.a.hvac_action === "heating" : null, mode: p.s }));
@@ -1538,9 +1538,9 @@ Object.assign(FloorplanCard.prototype, {
     }
     h += sh;
     // air + climate + fan
-    const a = this._pAir(room), c = this._pObj(p.climate), f = this._pObj(p.fan);
+    const a = this._pAir(room), c = this._pClim(p), f = this._pObj(p.fan);
     const tiles = [["temperature", "Temperature", "var(--fp-hot)"], ["humidity", "Humidity", "var(--fp-cold)"], ["co2", "CO₂", null]].flatMap(([k, label, col]) => (a._l[k] || []).map((x) => [k, x.name ? `${label} · ${x.name}` : label, col, x.entity, x.name]));
-    if (tiles.length || c.entity || f.entity) {
+    if (tiles.length || c.entity || c.card || f.entity) {
       h += `<section><div class="sh"><span>${tiles.length ? `Air · last ${p.air?.hours ?? 6} hours` : "Climate"}</span></div>`;
       if (tiles.length) {
         const cols = tiles.length;
@@ -1556,7 +1556,8 @@ Object.assign(FloorplanCard.prototype, {
         }
         h += `</div>`;
       }
-      if (c.entity) h += this._pClimateRow(c);
+      if (c.card) h += `<div class="mchost" data-i="climate" data-keep></div>`;
+      else if (c.entity) h += this._pClimateRow(c);
       if (f.entity) h += this._pFanRow(f);
       h += `</section>`;
     }
@@ -1769,16 +1770,18 @@ Object.assign(FloorplanCard.prototype, {
     b.style.width = `${(now / dur) * 100}%`;
     if (play && now < dur) b.animate([{ width: `${(now / dur) * 100}%` }, { width: "100%" }], { duration: (dur - now) * 1000, easing: "linear", fill: "forwards" });
   },
+  // `climate: {card: {...}}` (v1.7.0) shows that card in place of the row; its entity still counts for the plan and summary
+  _pClim(p) { const c = this._pObj(p.climate); return c.card && !c.entity ? { ...c, entity: c.card.entity } : c; },
   _pMedia(p) { return (Array.isArray(p.media) ? p.media : p.media ? [p.media] : []).map((m) => this._pObj(m)).filter((m) => m.entity || m.card); },
   // Yotos use the Yoto player card when it's loaded (v1.4.0); without it they fall back to the row below
   _pYotoHass(h) { if (this._pYoto) for (const k in this._pYoto) this._pYoto[k].hass = h; if (this._pYLib) this._pYLib.hass = h; if (this._pMC) for (const k in this._pMC) this._pMC[k].hass = h; },
-  // a media entry with `card:` (v1.6.6) shows that Lovelace card in place of the row (a media card for a TV, say): built once
+  // a media entry or climate with `card:` (v1.6.6, v1.7.0) shows that Lovelace card in place of the row (a media card for a TV, say): built once
   // per popup, kept across redraws and given hass on every update, like the camera
   async _pCardAttach(room, root) {
     const boxes = root.querySelectorAll(".mchost"); if (!boxes.length) return;
     let helpers; try { helpers = await window.loadCardHelpers(); } catch (e) { return; }
     boxes.forEach((box) => {
-      const i = +box.dataset.i, m = this._pMedia(room.panel)[i]; if (!m || !m.card) return;
+      const i = box.dataset.i, m = i === "climate" ? this._pClim(room.panel) : this._pMedia(room.panel)[+i]; if (!m || !m.card) return;
       this._pMC = this._pMC || {};
       const key = JSON.stringify(m.card);
       let el = this._pMC[i];
@@ -1887,7 +1890,7 @@ Object.assign(FloorplanCard.prototype, {
   },
   _pAct(a, n, room) {
     const p = room.panel, i = +n.dataset.i;
-    const f = this._pObj(p.fan), c = this._pObj(p.climate), m = this._pMedia(p)[+n.dataset.i || 0] || {}, b = this._pBlinds(p)[+n.dataset.b || 0] || {};
+    const f = this._pObj(p.fan), c = this._pClim(p), m = this._pMedia(p)[+n.dataset.i || 0] || {}, b = this._pBlinds(p)[+n.dataset.b || 0] || {};
     switch (a) {
       case "close": return this._pClose();
       case "alloff": return this._pConfirm(p.all_off_confirm ? "Turn off every light?" : null, () => this._pCall("light", "turn_off", { entity_id: typeof p.all_off === "string" ? p.all_off : p.lights.map((l) => l.entity || "").filter((e) => e.startsWith("light.")) }));
@@ -2061,9 +2064,9 @@ Object.assign(FloorplanCard.prototype, {
     }
     if (this._pYLib) this._pYLib = null;
     if (this._pBusy && !opening) return;
-    if (s.k === "climate" && opening) { const ce = this._pObj(room.panel.climate).entity; if (ce && !(this._pHist && this._pHist[ce])) this._pFetchHist(true); }
+    if (s.k === "climate" && opening) { const ce = this._pClim(room.panel).entity; if (ce && !(this._pHist && this._pHist[ce])) this._pFetchHist(true); }
     if (s.k === "media" && opening) this._pFetchMediaHist(this._pMedia(room.panel)[s.i]);
-    const h = s.k === "media" ? this._pMediaSheet(this._pMedia(room.panel)[s.i]) : s.k === "light" ? this._pLightSheet(room.panel.lights[s.i]) : s.k === "fan" ? this._pFanSheet(this._pObj(room.panel.fan)) : this._pClimateSheet(this._pObj(room.panel.climate), room);
+    const h = s.k === "media" ? this._pMediaSheet(this._pMedia(room.panel)[s.i]) : s.k === "light" ? this._pLightSheet(room.panel.lights[s.i]) : s.k === "fan" ? this._pFanSheet(this._pObj(room.panel.fan)) : this._pClimateSheet(this._pClim(room.panel), room);
     if (h !== this._pSheetLast || opening) {
       this._pSheetLast = h;
       if (opening) el.innerHTML = h; else fpMorph(el, h);
