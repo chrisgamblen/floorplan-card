@@ -165,6 +165,8 @@ panel:
     energy: sensor.lounge_heater_energy_today   # optional: shown as "1.4 kWh today"
     # an air conditioner (a climate entity with cool, dry or fan modes) gets its own controls by itself:
     # mode, fan speed, airflow and presets, from the lists the unit reports
+    # or any Lovelace card in place of the row:
+    # card: {type: custom:my-climate-card, entity: climate.lounge}
     boost:
       - {name: Boost 30 min, script: script.lounge_boost_30, timer: timer.lounge_boost, cancel: script.lounge_boost_cancel}
   fan:
